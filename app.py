@@ -11,6 +11,13 @@ st.set_page_config(page_title="RAG Dataset Chatbot", page_icon="🎓")
 st.title("🎓 College FAQ Chatbot")
 st.caption("Answers come only from the supplied dataset (RAG: FAISS + Sentence Transformers + LLM).")
 
+# On Streamlit Cloud, copy the secret into the environment (no secrets file locally)
+try:
+    if "GROQ_API_KEY" in st.secrets:
+        os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+except Exception:
+    pass
+
 
 @st.cache_resource(show_spinner="Loading dataset and building index...")
 def get_bot():
@@ -21,7 +28,10 @@ bot = get_bot()
 
 with st.sidebar:
     st.header("Settings")
-    provider = st.selectbox("LLM provider", ["Ollama (local)", "Hugging Face", "Groq"])
+    options = ["Ollama (local)", "Hugging Face", "Groq"]
+    default_index = 2 if os.getenv("GROQ_API_KEY") else 0
+    provider = st.selectbox("LLM provider", options, index=default_index)
+
     if provider == "Ollama (local)":
         os.environ["LLM_PROVIDER"] = "ollama"
         os.environ["OLLAMA_MODEL"] = st.text_input("Ollama model", "llama3.2:3b").strip()
@@ -33,9 +43,10 @@ with st.sidebar:
         os.environ["HF_MODEL"] = st.text_input("Hugging Face model", "openai/gpt-oss-20b").strip()
     else:
         os.environ["LLM_PROVIDER"] = "groq"
-        key = st.text_input("Groq API key", type="password")
+        key = st.text_input("Groq API key (optional if set in secrets)", type="password")
         if key.strip():
             os.environ["GROQ_API_KEY"] = key.strip()
+
     k = st.slider("Top-k records", 1, 5, 3)
     threshold = st.slider("Similarity threshold", 0.0, 0.9, 0.35, 0.05)
     show_sources = st.checkbox("Show retrieved sources", True)
